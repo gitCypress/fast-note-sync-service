@@ -22,3 +22,9 @@ When deploying the security migration, rotate signing keys and invalidate old
 refresh tokens. Service configuration must map actual users (email), and MCP
 permissions must be constrained by JWT scopes rather than fixed read/write grants.
 A rollback must not restore vulnerable signing behavior or old compromised keys.
+
+DCR is bounded globally (20 initial registrations, then 10/minute), not by client
+supplied forwarding headers. Requests are limited to 16 KiB; client names and
+redirects are bounded. Unused registrations expire after 15 minutes; successfully
+authorized dynamic clients expire after 90 idle days unless active grants exist.
+Preconfigured clients are excluded from cleanup. A 1000-client hard cap remains.
