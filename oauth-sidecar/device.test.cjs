@@ -36,6 +36,9 @@ test('device grant binds consent, client and resource and enforces polling and e
  const denied=await device();assert.equal((await consent(denied,'deny')).status,200);assert.equal((await (await poll(denied)).json()).error,'access_denied');
  const capped=[];for(let i=0;i<5;i++)capped.push(await device());assert.equal((await post('/oauth/device/code',{client_id:client.client_id,scope:'notes:read',resource:origin+'/api'})).status,429);
  for(let i=0;i<21;i++) await post('/oauth/device',{action:'approve',csrf:'invalid'});
+ for(let i=0;i<21;i++) await fetch(origin+'/oauth/device?user_code=AAAA-AAAA');
+ for(let i=0;i<5;i++) assert.equal((await fetch(capped[2].verification_uri_complete)).status,200);
+ assert.equal((await fetch(capped[2].verification_uri_complete)).status,429);
  assert.equal((await consent(capped[0],'approve')).status,200);
  fs.writeFileSync(clock,'612000');const expired=capped[1];assert.equal((await (await poll(expired)).json()).error,'expired_token');
 });

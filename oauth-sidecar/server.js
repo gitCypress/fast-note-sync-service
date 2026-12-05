@@ -927,11 +927,15 @@ function deviceForm(entry, session, error = '') {
 }
 
 function handleDeviceGet(req, reqUrl, res) {
-  if (!deviceRateAllowed(req)) return sendHtml(res, 429, deviceHtml('<p>请求过于频繁，请稍后重试。</p>'));
   const code = (reqUrl.searchParams.get('user_code') || '').trim().toUpperCase();
   if (!code) return sendHtml(res, 200, deviceHtml('<form method="get" action="/oauth/device"><label>设备短码 <input name="user_code" required></label><button>继续</button></form>'));
   const found = Array.from(deviceCodes.entries()).find(([, e]) => e.userCode === code && e.status === 'pending' && e.expiresAt > Date.now());
-  if (!found) return sendHtml(res, 400, deviceHtml('<p>短码无效或已过期。</p>'));
+  if (!found) {
+    if (!deviceRateAllowed(req)) return sendHtml(res, 429, deviceHtml('<p>请求过于频繁，请稍后重试。</p>'));
+    return sendHtml(res, 400, deviceHtml('<p>短码无效或已过期。</p>'));
+  }
+  pruneDevices();
+  if (Array.from(deviceSessions.values()).filter(session => session.deviceCode === found[0]).length >= 5) return sendHtml(res, 429, deviceHtml('<p>此设备会话过多，请稍后重试。</p>'));
   if (deviceSessions.size >= 10000) return sendHtml(res, 503, deviceHtml('<p>请稍后重试。</p>'));
   const id = crypto.randomBytes(32).toString('base64url');
   const session = { csrf: crypto.randomBytes(32).toString('base64url'), deviceCode: found[0], expiresAt: found[1].expiresAt };
