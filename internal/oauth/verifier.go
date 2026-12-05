@@ -125,7 +125,10 @@ func (v *JWTVerifier) publicKeyForKID(ctx context.Context, kid string) (*rsa.Pub
 		return nil, fmt.Errorf("%w: jwks refresh cooldown", ErrInvalidToken)
 	}
 	v.lastRefresh = now
-	keys, err := v.fetchJWKS(ctx)
+	// A disconnected caller must not poison the shared refresh cooldown.
+	refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	keys, err := v.fetchJWKS(refreshCtx)
 	if err != nil {
 		return nil, err
 	}
