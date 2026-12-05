@@ -37,6 +37,7 @@ type JWTVerifier struct {
 	keys        map[string]*rsa.PublicKey
 	expires     time.Time
 	lastRefresh time.Time
+	refreshing  chan struct{}
 }
 
 func NewJWTVerifier(config JWTVerifierConfig) *JWTVerifier {
@@ -113,31 +114,54 @@ const (
 // Serialize refreshes per verifier to bound issuer traffic and replace the whole
 // set atomically. Expired keys are never used after a failed refresh.
 func (v *JWTVerifier) publicKeyForKID(ctx context.Context, kid string) (*rsa.PublicKey, error) {
-	v.mu.Lock()
-	defer v.mu.Unlock()
-	now := time.Now()
-	if now.Before(v.expires) {
-		if key := v.keys[kid]; key != nil {
-			return key, nil
+	for {
+		v.mu.Lock()
+		now := time.Now()
+		if now.Before(v.expires) {
+			if key := v.keys[kid]; key != nil {
+				v.mu.Unlock()
+				return key, nil
+			}
+		}
+		if v.refreshing != nil {
+			done := v.refreshing
+			v.mu.Unlock()
+			select {
+			case <-done:
+				continue
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			}
+		}
+		if !v.lastRefresh.IsZero() && now.Sub(v.lastRefresh) < jwksRefreshCooldown {
+			v.mu.Unlock()
+			return nil, fmt.Errorf("%w: jwks refresh cooldown", ErrInvalidToken)
+		}
+		v.lastRefresh = now
+		done := make(chan struct{})
+		v.refreshing = done
+		v.mu.Unlock()
+		// One bounded refresh survives the initiating request's cancellation.
+		go func() {
+			refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+			defer cancel()
+			keys, err := v.fetchJWKS(refreshCtx)
+			v.mu.Lock()
+			if err == nil {
+				v.keys = keys
+				v.expires = time.Now().Add(jwksCacheTTL)
+			}
+			v.refreshing = nil
+			close(done)
+			v.mu.Unlock()
+		}()
+		select {
+		case <-done:
+			continue
+		case <-ctx.Done():
+			return nil, ctx.Err()
 		}
 	}
-	if !v.lastRefresh.IsZero() && now.Sub(v.lastRefresh) < jwksRefreshCooldown {
-		return nil, fmt.Errorf("%w: jwks refresh cooldown", ErrInvalidToken)
-	}
-	v.lastRefresh = now
-	// A disconnected caller must not poison the shared refresh cooldown.
-	refreshCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
-	defer cancel()
-	keys, err := v.fetchJWKS(refreshCtx)
-	if err != nil {
-		return nil, err
-	}
-	v.keys = keys
-	v.expires = time.Now().Add(jwksCacheTTL)
-	if key := keys[kid]; key != nil {
-		return key, nil
-	}
-	return nil, fmt.Errorf("%w: unknown kid %q", ErrInvalidToken, kid)
 }
 
 func (v *JWTVerifier) fetchJWKS(ctx context.Context) (map[string]*rsa.PublicKey, error) {

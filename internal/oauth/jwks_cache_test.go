@@ -84,3 +84,47 @@ func TestJWKSRejectsOversizeAndRedirect(t *testing.T) {
 		t.Fatal("followed redirect")
 	}
 }
+
+func TestJWKSCacheHitWhileUnknownRefreshIsSlow(t *testing.T) {
+	key := newTestRSAKey(t)
+	entered, release := make(chan struct{}), make(chan struct{})
+	var hits atomic.Int32
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if hits.Add(1) > 1 {
+			close(entered)
+			<-release
+		}
+		_, _ = w.Write([]byte(testJWKS("one", &key.PublicKey)))
+	}))
+	defer server.Close()
+	v := NewJWTVerifier(JWTVerifierConfig{JWKSURL: server.URL})
+	if _, err := v.publicKeyForKID(context.Background(), "one"); err != nil {
+		t.Fatal(err)
+	}
+	v.mu.Lock()
+	v.lastRefresh = time.Now().Add(-jwksRefreshCooldown)
+	v.mu.Unlock()
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan error, 1)
+	go func() { _, err := v.publicKeyForKID(ctx, "unknown"); done <- err }()
+	<-entered
+	hit := make(chan error, 1)
+	go func() { _, err := v.publicKeyForKID(context.Background(), "one"); hit <- err }()
+	select {
+	case err := <-hit:
+		if err != nil {
+			t.Fatal(err)
+		}
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("cached key blocked by refresh")
+	}
+	cancel()
+	select {
+	case <-done:
+	case <-time.After(time.Second):
+		close(release)
+		t.Fatal("cancelled waiter did not return")
+	}
+	close(release)
+}
