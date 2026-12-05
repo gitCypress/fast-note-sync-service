@@ -146,6 +146,8 @@ const authCodes = new Map();
 const deviceCodes = new Map();
 const deviceSessions = new Map();
 const deviceAttempts = new Map();
+let deviceLookupBudget = 600;
+let deviceLookupBudgetAt = Date.now();
 let deviceIssueBudget = 20;
 let deviceIssueBudgetAt = Date.now();
 let registrationBudget = 20;
@@ -928,6 +930,13 @@ function deviceForm(entry, session, error = '') {
 
 function handleDeviceGet(req, reqUrl, res) {
   const code = (reqUrl.searchParams.get('user_code') || '').trim().toUpperCase();
+  if (code) {
+    const now = Date.now();
+    deviceLookupBudget = Math.min(600, deviceLookupBudget + Math.max(0, now - deviceLookupBudgetAt) * 600 / 60000);
+    deviceLookupBudgetAt = now;
+    if (deviceLookupBudget < 1) return sendHtml(res, 429, deviceHtml('<p>请求过于频繁，请稍后重试。</p>'));
+    deviceLookupBudget -= 1;
+  }
   if (!code) return sendHtml(res, 200, deviceHtml('<form method="get" action="/oauth/device"><label>设备短码 <input name="user_code" required></label><button>继续</button></form>'));
   const found = Array.from(deviceCodes.entries()).find(([, e]) => e.userCode === code && e.status === 'pending' && e.expiresAt > Date.now());
   if (!found) {
