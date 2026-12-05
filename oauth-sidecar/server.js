@@ -140,6 +140,8 @@ function loadOrCreateState() {
 const KEYS = loadOrCreateKeys();
 const STATE = loadOrCreateState();
 const authCodes = new Map();
+let registrationBudget = 20;
+let registrationBudgetAt = Date.now();
 
 function saveState() {
   const nowSec = Math.floor(Date.now() / 1000);
@@ -607,19 +609,42 @@ function handleJwks(res, headOnly = false) {
   sendJson(res, 200, { keys: [KEYS.jwk] }, { 'Cache-Control': 'public, max-age=300' }, headOnly);
 }
 
+function pruneClients() {
+  const now = Math.floor(Date.now() / 1000);
+  const active = new Set(Object.values(STATE.refreshTokens).filter(validGrant).map(g => g.client_id));
+  for (const grant of authCodes.values()) if (grant.expiresAt > Date.now()) active.add(grant.client_id);
+  let changed = false;
+  for (const [id, client] of Object.entries(STATE.clients)) {
+    const last = client.last_authorized_at || client.created_at;
+    const ttl = client.last_authorized_at ? 90 * 86400 : 15 * 60;
+    if (!client.is_preconfigured && !active.has(id) && Number.isFinite(last) && last + ttl < now) {
+      delete STATE.clients[id]; changed = true;
+    }
+  }
+  if (changed) saveState();
+}
+
 async function handleRegister(req, res) {
+  const now = Date.now();
+  registrationBudget = Math.min(20, registrationBudget + (now - registrationBudgetAt) / 6000);
+  registrationBudgetAt = now;
+  if (registrationBudget < 1) return sendJson(res, 429, { error: 'temporarily_unavailable' }, { 'Retry-After': '6' });
+  registrationBudget -= 1;
+  pruneClients();
   let body;
   try {
-    const raw = await readBody(req);
+    const raw = await readBody(req, 16 * 1024);
     body = raw ? JSON.parse(raw) : {};
   } catch {
     return sendJson(res, 400, { error: 'invalid_client_metadata', error_description: 'Invalid JSON body' });
   }
 
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(STATE.clients).length >= MAX_CLIENTS) return sendJson(res, 400, { error: 'invalid_client_metadata' });
+  if (typeof body.client_name === 'string' && body.client_name.length > 200) return sendJson(res, 400, { error: 'invalid_client_metadata' });
+  if (body.response_types !== undefined && (!Array.isArray(body.response_types) || body.response_types.length !== 1 || body.response_types[0] !== 'code')) return sendJson(res, 400, { error: 'invalid_client_metadata' });
   if (body.scope !== undefined && !validScope(body.scope)) return sendJson(res, 400, { error: 'invalid_scope' });
   const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
-  if (redirectUris.length === 0 || redirectUris.length > 10 || !redirectUris.every(isValidRedirectUri)) {
+  if (redirectUris.length === 0 || redirectUris.length > 10 || !redirectUris.every(uri => typeof uri === 'string' && uri.length <= 2048 && isValidRedirectUri(uri))) {
     return sendJson(res, 400, {
       error: 'invalid_redirect_uri',
       error_description: 'redirect_uris must be a non-empty array of valid https or loopback http URLs',
@@ -771,6 +796,8 @@ async function handleAuthorizePost(req, res) {
     );
   }
 
+  check.client.last_authorized_at = Math.floor(Date.now() / 1000);
+  saveState();
   pruneAuthCodes();
   const code = crypto.randomBytes(32).toString('base64url');
   authCodes.set(code, {

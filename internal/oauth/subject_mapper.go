@@ -86,7 +86,7 @@ func (m *SubjectMapper) mapEmail(ctx context.Context, claims map[string]interfac
 		}
 		return 0, fmt.Errorf("user lookup: %w", err)
 	}
-	if user == nil || user.UID == 0 {
+	if user == nil || user.UID <= 0 {
 		return 0, fmt.Errorf("%w: email %q", ErrSubjectNotFound, email)
 	}
 

@@ -62,5 +62,7 @@ test('real sidecar rejects malformed grants and isolates REST/MCP audiences', as
  const onlyResponse=await post('/oauth/token',{grant_type:'authorization_code',client_id:codeOnly.client_id,code:onlyTarget.searchParams.get('code'),redirect_uri:params.redirect_uri,code_verifier:verifier,resource:params.resource});assert.equal(onlyResponse.status,200);assert.equal((await onlyResponse.json()).refresh_token,undefined);
  assert.equal((await post('/oauth/token',{grant_type:'refresh_token',client_id:codeOnly.client_id,refresh_token:'not-granted'})).status,400);
  const denied=await post('/oauth/authorize',{...params,action:'deny'});assert.equal(new URL(denied.headers.get('location')).searchParams.get('iss'),origin);
+ const unsupportedResponse=await fetch(origin+'/oauth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redirect_uris:[params.redirect_uri],response_types:['token'],token_endpoint_auth_method:'none'})});assert.equal(unsupportedResponse.status,400);
  const noScope=await fetch(origin+'/oauth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({redirect_uris:['http://127.0.0.1:8765/callback'],token_endpoint_auth_method:'none',scope:'typo:read'})});assert.equal(noScope.status,400);
+ let limited=false;for(let n=0;n<25;n++){const response=await fetch(origin+'/oauth/register',{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'});if(response.status===429){limited=true;assert.ok(response.headers.get('Retry-After'));break;}}assert.equal(limited,true);
 });
