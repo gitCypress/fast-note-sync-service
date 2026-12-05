@@ -146,6 +146,8 @@ const authCodes = new Map();
 const deviceCodes = new Map();
 const deviceSessions = new Map();
 const deviceAttempts = new Map();
+let deviceIssueBudget = 20;
+let deviceIssueBudgetAt = Date.now();
 let registrationBudget = 20;
 let registrationBudgetAt = Date.now();
 
@@ -863,10 +865,10 @@ function pruneDevices() {
   for (const [key, attempt] of deviceAttempts) if (attempt.until <= now) deviceAttempts.delete(key);
 }
 
-function deviceRateAllowed(req) {
+function deviceRateAllowed(req, bucket = 'lookup') {
   pruneDevices();
   // Use the socket address, not a client-controlled forwarded header.
-  const ip = req.socket.remoteAddress || 'unknown';
+  const ip = `${bucket}:${req.socket.remoteAddress || 'unknown'}`;
   let attempt = deviceAttempts.get(ip);
   if (!attempt) {
     if (deviceAttempts.size >= 10000) return false;
@@ -887,7 +889,17 @@ async function handleDeviceCode(req, res) {
   const scope = normalizeScope(body.scope);
   if (scope.split(' ').some(s => !client.scope.split(/\s+/).includes(s))) return sendJson(res, 400, { error: 'invalid_scope' }, headers);
   pruneDevices();
-  if (deviceCodes.size >= 10000) return sendJson(res, 503, { error: 'temporarily_unavailable' }, headers);
+  const now = Date.now();
+  deviceIssueBudget = Math.min(20, deviceIssueBudget + Math.max(0, now - deviceIssueBudgetAt) * 10 / 60000);
+  deviceIssueBudgetAt = now;
+  const active = Array.from(deviceCodes.values()).filter(e => e.expiresAt > now && e.status === 'pending');
+  if (deviceIssueBudget < 1 || active.length >= 1000 || active.filter(e => e.client_id === client.client_id).length >= 5) return sendJson(res, 429, { error: 'slow_down' }, { ...headers, 'Retry-After': '60' });
+  deviceIssueBudget -= 1;
+  // Keep a bounded set of expired/finished entries so expired polling is useful.
+  if (deviceCodes.size >= 2000) {
+    for (const [key, e] of deviceCodes) if (e.expiresAt <= now || e.status !== 'pending') { deviceCodes.delete(key); break; }
+    if (deviceCodes.size >= 2000) return sendJson(res, 503, { error: 'temporarily_unavailable' }, headers);
+  }
   let userCode;
   const alphabet = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
   do {
@@ -911,7 +923,7 @@ function deviceCookie(req) {
 
 function deviceForm(entry, session, error = '') {
   const client = ownRecord(STATE.clients, entry.client_id);
-  return deviceHtml(`<p>${escapeHtml(error)}</p><p>请确认浏览器显示的短码与设备上的短码一致。</p><p>短码：<strong>${escapeHtml(entry.userCode)}</strong></p><p>客户端：${escapeHtml(client.client_name || client.client_id)}</p><p>资源：<code>${escapeHtml(entry.resource)}</code></p><p>权限：<code>${escapeHtml(entry.scope)}</code></p><form method="post" action="/oauth/device"><input type="hidden" name="csrf" value="${escapeHtml(session.csrf)}"><label>用户名或邮箱 <input name="credentials" autocomplete="username" required></label><label>密码 <input type="password" name="password" autocomplete="current-password" required></label><button name="action" value="approve">登录并授权</button><button name="action" value="deny" formnovalidate>拒绝</button></form>`);
+  return deviceHtml(`<p>${escapeHtml(error)}</p><p>仅批准你刚刚自己在设备上发起的请求。请确认浏览器短码与设备一致；不要批准聊天或邮件中发来的短码。</p><p>短码：<strong>${escapeHtml(entry.userCode)}</strong></p><p>客户端：${escapeHtml(client.client_name || client.client_id)}</p><p>资源：<code>${escapeHtml(entry.resource)}</code></p><p>权限：<code>${escapeHtml(entry.scope)}</code></p><form method="post" action="/oauth/device"><input type="hidden" name="csrf" value="${escapeHtml(session.csrf)}"><label>用户名或邮箱 <input name="credentials" autocomplete="username" required></label><label>密码 <input type="password" name="password" autocomplete="current-password" required></label><button name="action" value="approve">登录并授权</button><button name="action" value="deny" formnovalidate>拒绝</button></form>`);
 }
 
 function handleDeviceGet(req, reqUrl, res) {
@@ -930,13 +942,15 @@ function handleDeviceGet(req, reqUrl, res) {
 }
 
 async function handleDevicePost(req, res) {
-  if (!deviceRateAllowed(req)) return sendHtml(res, 429, deviceHtml('<p>请求过于频繁，请稍后重试。</p>'));
   let body;
   try { body = parseFormOrJson(req, await readBody(req, 16384)); } catch { return sendHtml(res, 400, deviceHtml('<p>请求无效。</p>')); }
   const id = deviceCookie(req);
   const session = deviceSessions.get(id);
   const entry = session && deviceCodes.get(session.deviceCode);
-  if (!session || !safeEqual(body.csrf, session.csrf) || !entry || entry.status !== 'pending' || entry.expiresAt <= Date.now()) return sendHtml(res, 400, deviceHtml('<p>会话无效或已过期。</p>'));
+  if (!session || !safeEqual(body.csrf, session.csrf) || !entry || entry.status !== 'pending' || entry.expiresAt <= Date.now()) {
+    if (!deviceRateAllowed(req, 'invalid-session')) return sendHtml(res, 429, deviceHtml('<p>请求过于频繁，请稍后重试。</p>'));
+    return sendHtml(res, 400, deviceHtml('<p>会话无效或已过期。</p>'));
+  }
   if (body.action === 'deny') {
     entry.status = 'denied'; deviceSessions.delete(id);
     return sendHtml(res, 200, deviceHtml('<p>已拒绝授权。</p>'));

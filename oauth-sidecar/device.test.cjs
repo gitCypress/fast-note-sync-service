@@ -34,5 +34,8 @@ test('device grant binds consent, client and resource and enforces polling and e
  assert.equal((await consent(d,'approve','wrong')).status,401);assert.equal((await consent(d,'approve')).status,200);
  fs.writeFileSync(clock,'11000');const tokenResponse=await poll(d,{resource:origin+'/api'});assert.equal(tokenResponse.status,200);const token=await tokenResponse.json();const claims=JSON.parse(Buffer.from(token.access_token.split('.')[1],'base64url'));assert.equal(claims.aud,origin+'/api');assert.equal(claims.scope,'notes:read');assert.equal(claims.email,'user@example.com');assert(token.refresh_token);assert.equal((await (await poll(d)).json()).error,'invalid_grant');
  const denied=await device();assert.equal((await consent(denied,'deny')).status,200);assert.equal((await (await poll(denied)).json()).error,'access_denied');
- const expired=await device();fs.writeFileSync(clock,'612000');assert.equal((await (await poll(expired)).json()).error,'expired_token');
+ const capped=[];for(let i=0;i<5;i++)capped.push(await device());assert.equal((await post('/oauth/device/code',{client_id:client.client_id,scope:'notes:read',resource:origin+'/api'})).status,429);
+ for(let i=0;i<21;i++) await post('/oauth/device',{action:'approve',csrf:'invalid'});
+ assert.equal((await consent(capped[0],'approve')).status,200);
+ fs.writeFileSync(clock,'612000');const expired=capped[1];assert.equal((await (await poll(expired)).json()).error,'expired_token');
 });
