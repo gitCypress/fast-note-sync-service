@@ -7,9 +7,11 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"math/big"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/golang-jwt/jwt/v5"
@@ -30,7 +32,11 @@ type VerifiedClaims struct {
 }
 
 type JWTVerifier struct {
-	config JWTVerifierConfig
+	config      JWTVerifierConfig
+	mu          sync.Mutex
+	keys        map[string]*rsa.PublicKey
+	expires     time.Time
+	lastRefresh time.Time
 }
 
 func NewJWTVerifier(config JWTVerifierConfig) *JWTVerifier {
@@ -97,40 +103,83 @@ func (v *JWTVerifier) Verify(ctx context.Context, tokenString string) (*Verified
 	}, nil
 }
 
+const (
+	jwksCacheTTL        = 5 * time.Minute
+	jwksRefreshCooldown = 30 * time.Second
+	jwksMaxBytes        = 1 << 20
+	jwksMaxKeys         = 100
+)
+
+// Serialize refreshes per verifier to bound issuer traffic and replace the whole
+// set atomically. Expired keys are never used after a failed refresh.
 func (v *JWTVerifier) publicKeyForKID(ctx context.Context, kid string) (*rsa.PublicKey, error) {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+	now := time.Now()
+	if now.Before(v.expires) {
+		if key := v.keys[kid]; key != nil {
+			return key, nil
+		}
+	}
+	if !v.lastRefresh.IsZero() && now.Sub(v.lastRefresh) < jwksRefreshCooldown {
+		return nil, fmt.Errorf("%w: jwks refresh cooldown", ErrInvalidToken)
+	}
+	v.lastRefresh = now
+	keys, err := v.fetchJWKS(ctx)
+	if err != nil {
+		return nil, err
+	}
+	v.keys = keys
+	v.expires = time.Now().Add(jwksCacheTTL)
+	if key := keys[kid]; key != nil {
+		return key, nil
+	}
+	return nil, fmt.Errorf("%w: unknown kid %q", ErrInvalidToken, kid)
+}
+
+func (v *JWTVerifier) fetchJWKS(ctx context.Context) (map[string]*rsa.PublicKey, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, v.config.JWKSURL, nil)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrConfig, err)
 	}
-
-	client := v.config.HTTPClient
-	if client == nil {
-		client = &http.Client{Timeout: 10 * time.Second}
+	client := &http.Client{Timeout: 10 * time.Second}
+	if v.config.HTTPClient != nil {
+		*client = *v.config.HTTPClient
+		if client.Timeout <= 0 || client.Timeout > 10*time.Second {
+			client.Timeout = 10 * time.Second
+		}
 	}
-
+	client.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
 	resp, err := client.Do(req)
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidToken, err)
 	}
 	defer resp.Body.Close()
-
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
 		return nil, fmt.Errorf("%w: jwks status %d", ErrInvalidToken, resp.StatusCode)
 	}
-
-	var set jwksSet
-	if err := json.NewDecoder(resp.Body).Decode(&set); err != nil {
-		return nil, fmt.Errorf("%w: %v", ErrInvalidToken, err)
+	body, err := io.ReadAll(io.LimitReader(resp.Body, jwksMaxBytes+1))
+	if err != nil || len(body) > jwksMaxBytes {
+		return nil, fmt.Errorf("%w: invalid or oversized jwks", ErrInvalidToken)
 	}
-
-	for _, key := range set.Keys {
-		if key.KID != kid {
+	var set jwksSet
+	if err := json.Unmarshal(body, &set); err != nil || len(set.Keys) > jwksMaxKeys {
+		return nil, fmt.Errorf("%w: invalid jwks", ErrInvalidToken)
+	}
+	keys := make(map[string]*rsa.PublicKey, len(set.Keys))
+	for _, entry := range set.Keys {
+		if entry.KID == "" {
 			continue
 		}
-		return key.rsaPublicKey()
+		if _, duplicate := keys[entry.KID]; duplicate {
+			return nil, fmt.Errorf("%w: duplicate jwks kid", ErrInvalidToken)
+		}
+		key, err := entry.rsaPublicKey()
+		if err == nil {
+			keys[entry.KID] = key
+		}
 	}
-
-	return nil, fmt.Errorf("%w: unknown kid %q", ErrInvalidToken, kid)
+	return keys, nil
 }
 
 type jwksSet struct {
