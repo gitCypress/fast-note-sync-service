@@ -146,6 +146,8 @@ const authCodes = new Map();
 const deviceCodes = new Map();
 const deviceSessions = new Map();
 const deviceAttempts = new Map();
+let registrationBudget = 20;
+let registrationBudgetAt = Date.now();
 
 function saveState() {
   const nowSec = Math.floor(Date.now() / 1000);
@@ -614,21 +616,45 @@ function handleJwks(res, headOnly = false) {
   sendJson(res, 200, { keys: [KEYS.jwk] }, { 'Cache-Control': 'public, max-age=300' }, headOnly);
 }
 
+function pruneClients() {
+  const now = Math.floor(Date.now() / 1000);
+  const active = new Set(Object.values(STATE.refreshTokens).filter(validGrant).map(g => g.client_id));
+  for (const grant of authCodes.values()) if (grant.expiresAt > Date.now()) active.add(grant.client_id);
+  for (const grant of deviceCodes.values()) if (grant.expiresAt > Date.now()) active.add(grant.client_id);
+  let changed = false;
+  for (const [id, client] of Object.entries(STATE.clients)) {
+    const last = client.last_authorized_at || client.created_at;
+    const ttl = client.last_authorized_at ? 90 * 86400 : 15 * 60;
+    if (!client.is_preconfigured && !active.has(id) && Number.isFinite(last) && last + ttl < now) {
+      delete STATE.clients[id]; changed = true;
+    }
+  }
+  if (changed) saveState();
+}
+
 async function handleRegister(req, res) {
+  const now = Date.now();
+  registrationBudget = Math.min(20, registrationBudget + (now - registrationBudgetAt) / 6000);
+  registrationBudgetAt = now;
+  if (registrationBudget < 1) return sendJson(res, 429, { error: 'temporarily_unavailable' }, { 'Retry-After': '6' });
+  registrationBudget -= 1;
+  pruneClients();
   let body;
   try {
-    const raw = await readBody(req);
+    const raw = await readBody(req, 16 * 1024);
     body = raw ? JSON.parse(raw) : {};
   } catch {
     return sendJson(res, 400, { error: 'invalid_client_metadata', error_description: 'Invalid JSON body' });
   }
 
   if (!body || typeof body !== 'object' || Array.isArray(body) || Object.keys(STATE.clients).length >= MAX_CLIENTS) return sendJson(res, 400, { error: 'invalid_client_metadata' });
+  if (typeof body.client_name === 'string' && body.client_name.length > 200) return sendJson(res, 400, { error: 'invalid_client_metadata' });
+  if (body.response_types !== undefined && (!Array.isArray(body.response_types) || body.response_types.length !== 1 || body.response_types[0] !== 'code')) return sendJson(res, 400, { error: 'invalid_client_metadata' });
   if (body.scope !== undefined && !validScope(body.scope)) return sendJson(res, 400, { error: 'invalid_scope' });
   const redirectUris = Array.isArray(body.redirect_uris) ? body.redirect_uris : [];
   const grants = body.grant_types === undefined ? ['authorization_code', 'refresh_token'] : body.grant_types;
   if (!Array.isArray(grants) || !grants.length || grants.some(g => !['authorization_code', 'refresh_token', DEVICE_GRANT].includes(g)) || (!grants.includes('authorization_code') && !grants.includes(DEVICE_GRANT))) return sendJson(res, 400, { error: 'invalid_client_metadata' });
-  if ((grants.includes('authorization_code') && redirectUris.length === 0) || redirectUris.length > 10 || !redirectUris.every(isValidRedirectUri)) {
+  if ((grants.includes('authorization_code') && redirectUris.length === 0) || redirectUris.length > 10 || !redirectUris.every(uri => typeof uri === 'string' && uri.length <= 2048 && isValidRedirectUri(uri))) {
     return sendJson(res, 400, {
       error: 'invalid_redirect_uri',
       error_description: 'redirect_uris must be a non-empty array of valid https or loopback http URLs',
@@ -780,6 +806,8 @@ async function handleAuthorizePost(req, res) {
     );
   }
 
+  check.client.last_authorized_at = Math.floor(Date.now() / 1000);
+  saveState();
   pruneAuthCodes();
   const code = crypto.randomBytes(32).toString('base64url');
   authCodes.set(code, {
@@ -919,6 +947,8 @@ async function handleDevicePost(req, res) {
   if (!user) return sendHtml(res, 401, deviceForm(entry, session, '用户名或密码错误。'));
   if (entry.status !== 'pending' || entry.expiresAt <= Date.now()) return sendHtml(res, 400, deviceHtml('<p>授权已结束或过期。</p>'));
   entry.uid = user.uid; entry.email = user.email; entry.status = 'approved'; deviceSessions.delete(id);
+  const client = ownRecord(STATE.clients, entry.client_id);
+  if (client) { client.last_authorized_at = Math.floor(Date.now() / 1000); saveState(); }
   return sendHtml(res, 200, deviceHtml('<p>授权成功，可以返回设备。</p>'));
 }
 
