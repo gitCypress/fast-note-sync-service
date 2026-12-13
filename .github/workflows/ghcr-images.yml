@@ -1,0 +1,134 @@
+name: Publish GHCR Images
+
+on:
+  push:
+    branches:
+      - master
+    tags:
+      - 'v*'
+      - '[0-9]+.[0-9]+.[0-9]+'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  packages: write
+
+concurrency:
+  group: ghcr-images-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  test:
+    name: Test before publish
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      GOMAXPROCS: '2'
+    steps:
+      - uses: actions/checkout@v6
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+          cache: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Test authorization sidecar
+        run: node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs
+      - name: Test Go packages
+        run: go test -p 2 -timeout 10m ./...
+
+  build-and-push:
+    name: Build and push GHCR images
+    needs: test
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v6
+
+      - name: Resolve build metadata
+        id: build_meta
+        run: |
+          BASE_VERSION=$(grep -E 'Version\s+string' internal/app/version.go | awk -F '"' '{print $2}')
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          FULL_SHA=$(git rev-parse HEAD)
+          BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')
+          OWNER_LOWER=$(printf '%s' "${{ github.repository_owner }}" | tr '[:upper:]' '[:lower:]')
+          echo "version=${BASE_VERSION}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
+          echo "full_sha=${FULL_SHA}" >> "$GITHUB_OUTPUT"
+          echo "build_date=${BUILD_DATE}" >> "$GITHUB_OUTPUT"
+          echo "owner=${OWNER_LOWER}" >> "$GITHUB_OUTPUT"
+
+      - uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Extract service image metadata
+        id: meta_service
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ steps.build_meta.outputs.owner }}/fast-note-sync-service
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+
+      - name: Build and push fast-note-sync-service
+        id: push_service
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: docker/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta_service.outputs.tags }}
+          labels: ${{ steps.meta_service.outputs.labels }}
+          cache-from: type=gha,scope=service
+          cache-to: type=gha,mode=max,scope=service
+          build-args: |
+            VERSION=${{ steps.build_meta.outputs.version }}
+            BUILD_DATE=${{ steps.build_meta.outputs.build_date }}
+            GIT_COMMIT=${{ steps.build_meta.outputs.short_sha }}
+            REPO_URL=${{ github.event.repository.html_url }}
+
+      - name: Extract OAuth sidecar image metadata
+        id: meta_oauth
+        uses: docker/metadata-action@v5
+        with:
+          images: ghcr.io/${{ steps.build_meta.outputs.owner }}/fast-note-sync-oauth
+          tags: |
+            type=sha,prefix=sha-
+            type=raw,value=latest,enable={{is_default_branch}}
+            type=ref,event=tag
+
+      - name: Build and push fast-note-sync-oauth
+        id: push_oauth
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: oauth-sidecar/Dockerfile
+          platforms: linux/amd64
+          push: true
+          tags: ${{ steps.meta_oauth.outputs.tags }}
+          labels: ${{ steps.meta_oauth.outputs.labels }}
+          cache-from: type=gha,scope=oauth
+          cache-to: type=gha,mode=max,scope=oauth
+          build-args: |
+            VERSION=${{ steps.build_meta.outputs.version }}
+            BUILD_DATE=${{ steps.build_meta.outputs.build_date }}
+            GIT_COMMIT=${{ steps.build_meta.outputs.short_sha }}
+            REPO_URL=${{ github.event.repository.html_url }}
+
+      - name: Write published image digests
+        run: |
+          {
+            echo "### Published GHCR Images"
+            echo "- \`ghcr.io/${{ steps.build_meta.outputs.owner }}/fast-note-sync-service@${{ steps.push_service.outputs.digest }}\`"
+            echo "- \`ghcr.io/${{ steps.build_meta.outputs.owner }}/fast-note-sync-oauth@${{ steps.push_oauth.outputs.digest }}\`"
+          } >> "$GITHUB_STEP_SUMMARY"

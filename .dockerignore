@@ -1,0 +1,7 @@
+.git
+.github
+build
+storage
+*.log
+oauth-sidecar/*.test.cjs
+oauth-sidecar/README.md

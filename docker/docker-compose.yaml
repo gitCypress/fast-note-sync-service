@@ -1,6 +1,6 @@
 services:
   fast-note-sync-service:
-    image: haierkeys/fast-note-sync-service:latest
+    image: ghcr.io/gitcypress/fast-note-sync-service:latest
     container_name: fast-note-sync-service
     ports:
       - "9000:9000"
@@ -10,4 +10,3 @@ services:
       - /data/fast-note-sync/config/:/fast-note-sync/config/
     networks:
       - app-network  # 与 image-api 在同一网络1
-
