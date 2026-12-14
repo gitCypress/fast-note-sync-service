@@ -11,6 +11,7 @@ import (
 	"github.com/haierkeys/fast-note-sync-service/pkg/code"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/mock"
+	"go.uber.org/zap"
 )
 
 func TestFolderService_RejectsExternalAndUnsafePaths(t *testing.T) {
@@ -23,7 +24,7 @@ func TestFolderService_RejectsExternalAndUnsafePaths(t *testing.T) {
 	vaultRepo.On("GetByName", mock.Anything, vaultName, uid).Return(&domain.Vault{ID: vaultID, Name: vaultName}, nil)
 
 	svc := &folderService{
-		vaultService: NewVaultService(vaultRepo, nil),
+		vaultService: NewVaultService(vaultRepo, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, nil, zap.NewNop()),
 	}
 
 	for _, bad := range []string{
