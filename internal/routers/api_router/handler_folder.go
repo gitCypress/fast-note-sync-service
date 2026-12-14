@@ -101,6 +101,7 @@ func (h *FolderHandler) Create(c *gin.Context) {
 		return
 	}
 
+	// FORK-PATCH(DS-002): omit response payload unless OAuth caller holds read scope.
 	if !middleware.RESTOAuthHasScope(c, "notes:read", "files:read") {
 		response.ToResponse(code.Success)
 		return

@@ -1,0 +1,40 @@
+{
+  "$comment": "Template for downstream patch records. Copy to DS-001.json, DS-002.json, etc. Delete this comment field in real records.",
+  "id": "DS-000",
+  "title": "Example downstream patch record",
+  "owner": "fork-maintainer",
+  "status": "template",
+  "purpose": "Explain in 1-2 sentences why this downstream change exists.",
+  "invariant": "State the exact behavioral contract that MUST remain true after any upstream merge.",
+  "ownedPaths": [
+    "internal/downstream/example/service.go",
+    "internal/downstream/example/service_test.go"
+  ],
+  "upstreamAnchors": [
+    {
+      "path": "internal/routers/router_api.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "registerAPIRoutes",
+      "marker": "FORK-PATCH(DS-000)"
+    },
+    {
+      "path": "config/config.yaml",
+      "anchorKind": "file-exists",
+      "symbolOrKey": "example config section"
+    }
+  ],
+  "watchPaths": [
+    "internal/app/app.go"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "go test ./internal/downstream/example/..."
+    }
+  ],
+  "retireWhen": "Upstream natively supports this capability with equivalent behavior and passing tests."
+}

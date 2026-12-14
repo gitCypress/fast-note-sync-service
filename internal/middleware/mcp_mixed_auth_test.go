@@ -171,6 +171,7 @@ func TestRequiredOAuthScopes_UsesConfiguredScopesWithoutDefaultFNSScope(t *testi
 	assert.Equal(t, []string{"notes:read"}, got)
 }
 
+// FORK-PATCH(DS-002): verify constrained MCP scope intersection and write-only rejection.
 func TestConstrainedMCPScope(t *testing.T) {
 	scope, err := constrainedMCPScope("ChatGPT", []string{"notes:read"}, "p:mcp c:* f:*")
 	require.NoError(t, err)

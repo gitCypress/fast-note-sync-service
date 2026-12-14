@@ -24,6 +24,7 @@ func registerFolderTools(srv *mcpsrv.MCPServer, appContainer *app.App, wss *pkga
 		mcp.WithString("path", mcp.Required(), mcp.Description("Exact vault-relative folder path to delete recursively.")),
 		mcp.WithOutputSchema[mcpFolderMutationOutput](),
 	)
+	// FORK-PATCH(DS-002): require both note and file read/write OAuth scopes for destructive folder deletion.
 	srv.AddTool(writeMCPTool(toolDeleteFolder, cfg, true, "notes:read", "notes:write", "files:read", "files:write"), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		if err := checkOAuthToolScopes(ctx, "notes:read", "notes:write", "files:read", "files:write"); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil

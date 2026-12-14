@@ -162,6 +162,7 @@ func testJWKS(kid string, key *rsa.PublicKey) string {
 	return `{"keys":[{"kty":"RSA","use":"sig","kid":"` + kid + `","alg":"RS256","n":"` + n + `","e":"` + e + `"}]}`
 }
 
+// FORK-PATCH(DS-002): verify extractScopes reads only the highest-precedence scope claim.
 func TestExtractScopesDoesNotMergeClaims(t *testing.T) {
 	cases := []struct {
 		claims jwt.MapClaims

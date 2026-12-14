@@ -1,3 +1,4 @@
+# FORK-OWNED(DS-004): container build definition for the standalone OAuth sidecar.
 FROM node:22-alpine
 
 ARG VERSION=3.6.1

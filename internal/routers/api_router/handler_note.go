@@ -82,6 +82,7 @@ func (h *NoteHandler) Get(c *gin.Context) {
 
 	// Parse ![[ ]] tags in content
 	// 解析内容中的 ![[ ]] 标签
+	// FORK-PATCH(DS-002): only resolve embedded file links when OAuth caller holds files:read.
 	var fileLinks map[string]string
 	if middleware.RESTOAuthHasScope(c, "files:read") {
 		fileLinks, err = h.App.FileService.ResolveEmbedLinks(ctx, uid, params.Vault, note.Path, note.Content)

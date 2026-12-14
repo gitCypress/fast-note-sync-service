@@ -415,6 +415,7 @@ cloudflare:
 # OAuth 2.0 / OIDC 集成与认证服务配置
 # OAuth 2.0 / OIDC integration and authentication server configuration
 oauth:
+  # FORK-PATCH(DS-002): opt-in generic REST OAuth resource separated from MCP.
   # Optional generic REST OAuth resource. Existing FNS tokens remain supported.
   # 与 MCP 资源分离；issuer、jwks-url、subject-mapping 复用下方配置。
   rest:

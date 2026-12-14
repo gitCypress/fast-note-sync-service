@@ -18,6 +18,7 @@ func registerOAuthMetadataRoutesWithConfig(r *gin.Engine, cfg config.OAuthConfig
 		return
 	}
 
+	// FORK-PATCH(DS-002): expose separate RFC 9728 metadata route for the opt-in REST OAuth resource.
 	if cfg.REST.Enabled {
 		metadata := cfg.ProtectedResourceMetadata()
 		metadata.Resource = cfg.REST.Resource

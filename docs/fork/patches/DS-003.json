@@ -1,0 +1,34 @@
+{
+  "id": "DS-003",
+  "title": "Standalone OAuth authorization sidecar with PKCE and RFC 8628 device grant",
+  "owner": "fork-maintainer",
+  "status": "active",
+  "purpose": "Provide a self-contained Node.js OAuth 2.0 authorization sidecar for personal deployments supporting strict PKCE, resource-audience isolation, bounded dynamic client registration, and RFC 8628 device authorization grant.",
+  "invariant": "The sidecar enforces registered grant types, canonical PKCE validation, unambiguous refresh scopes, bounded client/device registration and verification attempts, isolated consent sessions, and resource-isolated token audiences.",
+  "ownedPaths": [
+    "oauth-sidecar/server.js",
+    "oauth-sidecar/README.md",
+    "oauth-sidecar/security.test.cjs",
+    "oauth-sidecar/device.test.cjs",
+    "oauth-sidecar/assets/favicon.svg",
+    "oauth-sidecar/assets/apple-touch-icon.png",
+    "oauth-sidecar/assets/favicon.ico",
+    "oauth-sidecar/assets/favicon.png"
+  ],
+  "upstreamAnchors": [],
+  "watchPaths": [
+    "internal/oauth/verifier.go",
+    "internal/routers/router_oauth_metadata.go"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs"
+    },
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    }
+  ],
+  "retireWhen": "Personal deployment switches to an external OAuth authorization server or upstream provides an equivalent built-in authorization server."
+}

@@ -247,6 +247,7 @@ func (v *oauthVerifierAdapter) VerifyBearerToken(ctx context.Context, token stri
 	}, nil
 }
 
+// FORK-PATCH(DS-002): propagate oauth_scopes and intersect delegated scopes with the configured ceiling.
 // constrainedMCPScope intersects the configured ceiling with delegated permissions.
 // The legacy FNS permission engine treats write as implying read, so write-only
 // grants cannot be represented safely and are omitted.

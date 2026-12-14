@@ -10,6 +10,7 @@ This document does not cover WebGUI OIDC SSO login. The current implementation d
 
 ## What this implements
 
+<!-- FORK-PATCH(DS-002): cross-reference the separate REST OAuth resource runbook. -->
 This runbook covers MCP access control. For the separately enabled REST resource and its scope boundaries, see [REST API OAuth](rest-oauth.md).
 
 When `oauth.enabled` is true, `/api/mcp` and `/api/mcp/sse` become OAuth-aware protected resources:

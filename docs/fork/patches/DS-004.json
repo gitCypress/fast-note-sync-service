@@ -1,0 +1,38 @@
+{
+  "id": "DS-004",
+  "title": "Self-contained Dockerfiles and GHCR multi-image publish workflow",
+  "owner": "fork-maintainer",
+  "status": "active",
+  "purpose": "Build fast-note-sync-service directly from source in a multi-stage Dockerfile without pre-built host binaries, package oauth-sidecar in its own Dockerfile, point docker-compose to GHCR, and publish both images to ghcr.io/gitcypress/* via GitHub Actions.",
+  "invariant": "Both docker/Dockerfile and oauth-sidecar/Dockerfile build cleanly from repository source, .github/workflows/ghcr-images.yml runs tests (including fork tripwires) before pushing images, and docker/docker-compose.yaml references ghcr.io/gitcypress/fast-note-sync-service.",
+  "ownedPaths": [
+    ".dockerignore",
+    ".github/workflows/ghcr-images.yml",
+    "oauth-sidecar/Dockerfile"
+  ],
+  "upstreamAnchors": [
+    {
+      "path": "docker/Dockerfile",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "multi-stage Go builder and gitCypress OCI labels",
+      "marker": "FORK-PATCH(DS-004)"
+    },
+    {
+      "path": "docker/docker-compose.yaml",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "ghcr.io/gitcypress/fast-note-sync-service image",
+      "marker": "FORK-PATCH(DS-004)"
+    }
+  ],
+  "watchPaths": [
+    "docker/entrypoint.sh",
+    "go.mod"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    }
+  ],
+  "retireWhen": "Upstream adopts self-contained multi-stage Docker builds and fork-specific GHCR image delivery is no longer needed."
+}

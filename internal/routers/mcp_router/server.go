@@ -72,6 +72,7 @@ func checkPermission(ctx context.Context, function string) error {
 	return nil
 }
 
+// FORK-PATCH(DS-002): enforce OAuth tool scopes and block OAuth vault management without altering FNS token behavior.
 // checkOAuthToolScopes applies only to OAuth; static FNS tokens retain their existing policy.
 func checkOAuthToolScopes(ctx context.Context, required ...string) error {
 	value := ctx.Value("oauth_scopes")

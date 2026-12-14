@@ -1,3 +1,4 @@
+# FORK-OWNED(DS-004): container build context exclusions for self-contained Dockerfiles.
 .git
 .github
 build

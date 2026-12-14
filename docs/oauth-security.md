@@ -1,3 +1,4 @@
+<!-- FORK-OWNED(DS-002): OAuth authorization boundaries and JWKS security notes. -->
 # OAuth authorization boundaries
 
 MCP and REST are separate OAuth resources. When REST OAuth is enabled, the effective MCP audience (the first `oauth.audience` entry, or `oauth.resource` if unset) must not equal `oauth.rest.resource`. The issuer must issue tokens for the intended resource only; changing service configuration does not revoke already issued tokens.

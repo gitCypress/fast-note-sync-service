@@ -1,3 +1,4 @@
+// FORK-OWNED(DS-003): OAuth authorization sidecar RFC 8628 device grant tests.
 'use strict';
 const test = require('node:test');
 const assert = require('node:assert/strict');

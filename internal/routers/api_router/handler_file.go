@@ -139,6 +139,7 @@ func (h *FileHandler) GetInfo(c *gin.Context) {
 	if contentType != "" {
 		c.Header("Content-Type", contentType)
 	}
+	// FORK-PATCH(DS-002): prevent shared caches from storing authenticated file responses.
 	c.Header("Cache-Control", "private, no-store")
 	if etag != "" {
 		c.Header("ETag", etag)

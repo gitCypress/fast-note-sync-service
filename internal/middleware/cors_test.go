@@ -1,3 +1,4 @@
+// FORK-OWNED(DS-002): CORS OAuth discovery header regression tests.
 package middleware
 
 import (

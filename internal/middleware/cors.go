@@ -47,6 +47,7 @@ func Cors(allowedOrigins []string, extApiUrl string) gin.HandlerFunc {
 
 		if allowedOrigin != "" {
 			c.Header("Access-Control-Allow-Origin", allowedOrigin)
+			// FORK-PATCH(DS-002): expose WWW-Authenticate for browser OAuth resource discovery.
 			// Browser OAuth clients must be able to read resource discovery challenges.
 			c.Header("Access-Control-Expose-Headers", "WWW-Authenticate")
 			// When Access-Control-Allow-Origin is *, Access-Control-Allow-Credentials cannot be true

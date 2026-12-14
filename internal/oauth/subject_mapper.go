@@ -81,6 +81,7 @@ func (m *SubjectMapper) mapEmail(ctx context.Context, claims map[string]interfac
 
 	user, err := m.repo.GetByEmail(ctx, email)
 	if err != nil {
+		// FORK-PATCH(DS-002): only treat ErrRecordNotFound as missing subject; never fall back on DB errors.
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return 0, fmt.Errorf("%w: %v", ErrSubjectNotFound, err)
 		}

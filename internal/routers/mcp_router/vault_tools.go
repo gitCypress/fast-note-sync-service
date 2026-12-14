@@ -114,6 +114,7 @@ func registerVaultTools(srv *mcpsrv.MCPServer, appContainer *app.App) {
 		mcp.WithOutputSchema[mcpVaultMutationOutput](),
 	)
 	srv.AddTool(writeMCPTool(toolCreateUpdateVault, cfg, false, "notes:write"), func(ctx context.Context, req mcp.CallToolRequest) (*mcp.CallToolResult, error) {
+		// FORK-PATCH(DS-002): block OAuth callers from vault creation/deletion.
 		if err := denyOAuthVaultManagement(ctx); err != nil {
 			return mcp.NewToolResultError(err.Error()), nil
 		}

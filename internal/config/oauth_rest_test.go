@@ -1,3 +1,4 @@
+// FORK-OWNED(DS-002): REST OAuth configuration validation tests.
 package config
 
 import (

@@ -1,3 +1,4 @@
+# FORK-PATCH(DS-004): self-contained multi-stage Go build and gitCypress OCI metadata.
 FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
 
 ARG TARGETOS=linux

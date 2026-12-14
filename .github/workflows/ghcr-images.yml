@@ -1,3 +1,4 @@
+# FORK-OWNED(DS-004): fork GHCR multi-image publish workflow.
 name: Publish GHCR Images
 
 on:
@@ -33,6 +34,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Fork registry and marker tripwires
+        run: node --test scripts/fork-tripwires.test.mjs
       - name: Test authorization sidecar
         run: node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs
       - name: Test Go packages

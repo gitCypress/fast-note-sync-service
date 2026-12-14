@@ -184,6 +184,7 @@ func (h *MCPHandler) config() *app.AppConfig {
 }
 
 func contextWithMCPRequestInfo(ctx context.Context, r *http.Request, cfg *app.AppConfig) context.Context {
+	// FORK-PATCH(DS-002): propagate scope, vaults, and oauth_scopes across MCP transports.
 	for _, key := range []string{"scope", "vaults", "oauth_scopes"} {
 		if value := r.Context().Value(key); value != nil {
 			ctx = context.WithValue(ctx, key, value)

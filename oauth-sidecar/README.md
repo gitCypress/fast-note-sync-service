@@ -1,3 +1,4 @@
+<!-- FORK-OWNED(DS-003): OAuth authorization sidecar documentation. -->
 # FNS OAuth authorization sidecar
 
 The existing deployment's authorization server is maintained here independently

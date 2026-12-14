@@ -115,6 +115,7 @@ func TestOAuthMetadataRoutes_Disabled(t *testing.T) {
 	}
 }
 
+// FORK-PATCH(DS-002): verify REST OAuth metadata route isolation and proxy-prefix resource formatting.
 func TestOAuthMetadataRoutes_RESTResource(t *testing.T) {
 	gin.SetMode(gin.TestMode)
 	cfg := config.OAuthConfig{

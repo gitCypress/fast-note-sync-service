@@ -1,0 +1,173 @@
+{
+  "id": "DS-002",
+  "title": "Generic REST OAuth resource, OAuth security hardening, and bounded JWKS cache",
+  "owner": "fork-maintainer",
+  "status": "active",
+  "purpose": "Add opt-in OAuth 2.0 resource-server support for the REST data API with a dedicated resource audience and per-operation scopes, harden MCP/REST OAuth authorization boundaries (including destructive MCP tools, CORS WWW-Authenticate exposure, and non-fallback DB error handling), and add bounded single-flight JWKS key caching.",
+  "invariant": "REST OAuth remains opt-in and uses a distinct resource/audience and metadata path from MCP; static FNS tokens remain supported; write-only or insufficient OAuth scopes cannot bypass read/write/destructive boundaries across REST and MCP; JWKS fetches are bounded in size, keys, timeout, and refresh rate without leaking expired keys or cancelling shared refreshes on caller cancel; OAuth discovery headers are exposed via CORS.",
+  "ownedPaths": [
+    "docs/oauth-security.md",
+    "docs/runbook/rest-oauth.md",
+    "internal/config/oauth_rest_test.go",
+    "internal/middleware/cors_test.go",
+    "internal/middleware/rest_oauth.go",
+    "internal/middleware/rest_oauth_test.go",
+    "internal/oauth/jwks_cache_test.go",
+    "internal/routers/mcp_router/oauth_boundaries_test.go"
+  ],
+  "upstreamAnchors": [
+    {
+      "path": "README.md",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "REST API OAuth runbook link",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "config/config.yaml",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "oauth.rest",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "docs/runbook/mcp-oauth-stytch.md",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "REST API OAuth cross-reference",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "docs/runbook/mcp-oauth-stytch.zh-CN.md",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "REST API OAuth cross-reference",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "docs/runbook/mcp-oauth-stytch.zh-TW.md",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "REST API OAuth cross-reference",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/config/oauth.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "RESTOAuthConfig",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/middleware/cors.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "Access-Control-Expose-Headers WWW-Authenticate",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/middleware/mcp_mixed_auth_test.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "TestConstrainedMCPScope",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/middleware/mcp_oauth.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "constrainedMCPScope",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/oauth/subject_mapper.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "mapEmail gorm.ErrRecordNotFound check",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/oauth/subject_mapper_test.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "TestSubjectMapperDoesNotFallbackOnRepositoryFailure",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/oauth/verifier.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "JWTVerifier bounded JWKS cache and single-claim scope extraction",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/oauth/verifier_test.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "TestExtractScopesDoesNotMergeClaims",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/api_router/handler_file.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "FileHandler.GetInfo private no-store Cache-Control",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/api_router/handler_folder.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "FolderHandler.Create RESTOAuthHasScope guard",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/api_router/handler_note.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "NoteHandler.Get files:read embed guard",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/mcp_router/folder_tools.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "toolDeleteFolder OAuth scope boundary",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/mcp_router/mcp.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "oauth_scopes context propagation",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/mcp_router/server.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "checkOAuthToolScopes and denyOAuthVaultManagement",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/mcp_router/vault_tools.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "denyOAuthVaultManagement on vault mutation tools",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/router_api.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "middleware.RESTOAuthWithConfig",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/router_oauth_metadata.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "REST ProtectedResourceMetadata route",
+      "marker": "FORK-PATCH(DS-002)"
+    },
+    {
+      "path": "internal/routers/router_oauth_metadata_test.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "TestOAuthMetadataRoutes_RESTResource",
+      "marker": "FORK-PATCH(DS-002)"
+    }
+  ],
+  "watchPaths": [
+    "internal/routers/router.go",
+    "internal/middleware/user_auth_token.go"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "go test ./internal/config/... ./internal/middleware/... ./internal/oauth/... ./internal/routers/..."
+    }
+  ],
+  "retireWhen": "Upstream natively ships generic REST OAuth resource isolation, destructive MCP OAuth boundaries, and bounded single-flight JWKS caching with equivalent passing tests."
+}

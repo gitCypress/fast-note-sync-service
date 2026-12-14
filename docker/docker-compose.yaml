@@ -1,5 +1,6 @@
 services:
   fast-note-sync-service:
+    # FORK-PATCH(DS-004): pull fork-published GHCR image by default.
     image: ghcr.io/gitcypress/fast-note-sync-service:latest
     container_name: fast-note-sync-service
     ports:

@@ -1,3 +1,4 @@
+// FORK-OWNED(DS-002): generic REST API OAuth resource-server middleware.
 package middleware
 
 import (

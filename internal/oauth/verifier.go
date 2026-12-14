@@ -111,6 +111,7 @@ const (
 	jwksMaxKeys         = 100
 )
 
+// FORK-PATCH(DS-002): bounded single-flight JWKS cache and single-claim scope extraction.
 // Serialize refreshes per verifier to bound issuer traffic and replace the whole
 // set atomically. Expired keys are never used after a failed refresh.
 func (v *JWTVerifier) publicKeyForKID(ctx context.Context, kid string) (*rsa.PublicKey, error) {

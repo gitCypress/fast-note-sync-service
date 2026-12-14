@@ -93,6 +93,7 @@ func registerAPIRoutes(r *gin.Engine, appContainer *app.App, wss *pkgapp.Websock
 		// Auth routing group (authentication required)
 		// 需要认证的路由组
 		auth := api.Group("/")
+		// FORK-PATCH(DS-002): enable opt-in REST OAuth alongside existing FNS user auth tokens.
 		auth.Use(middleware.RESTOAuthWithConfig(cfg.OAuth, cfg.Security.AuthTokenKey, appContainer.TokenService, appContainer.UserRepo))
 		{
 			// Create share

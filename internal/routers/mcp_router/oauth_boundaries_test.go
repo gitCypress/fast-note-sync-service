@@ -1,3 +1,4 @@
+// FORK-OWNED(DS-002): MCP destructive-tool OAuth boundary tests.
 package mcp_router
 
 import (

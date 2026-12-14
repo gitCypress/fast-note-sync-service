@@ -1,3 +1,4 @@
+// FORK-OWNED(DS-003): standalone OAuth 2.0 authorization sidecar with PKCE and RFC 8628 device grant.
 'use strict';
 
 const crypto = require('crypto');

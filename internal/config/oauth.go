@@ -42,6 +42,7 @@ type StytchOAuthConfig struct {
 	MemberID       string `yaml:"member-id"`
 }
 
+// FORK-PATCH(DS-002): separate opt-in REST OAuth resource config and audience/metadata isolation validation.
 // RESTOAuthConfig enables OAuth for the data REST API as a separate resource.
 // Issuer, JWKS and subject mapping are shared with OAuthConfig; MCP permissions
 // and audience overrides are deliberately not inherited.

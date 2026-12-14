@@ -1,3 +1,4 @@
+# FORK-OWNED(DS-001): fork CI workflow running governance tripwires, sidecar tests, and Go build/tests.
 name: Go CI
 
 on:
@@ -29,6 +30,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+      - name: Fork registry and marker tripwires
+        run: node --test scripts/fork-tripwires.test.mjs
       - name: Test authorization sidecar security boundaries
         run: node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs
       - name: Test all packages

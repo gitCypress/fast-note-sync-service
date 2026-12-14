@@ -90,6 +90,7 @@ func TestSubjectMapper_emailOrFixedUIDFallsBackWhenEmailMissing(t *testing.T) {
 	}
 }
 
+// FORK-PATCH(DS-002): verify repository failures never trigger fixed-UID fallback.
 func TestSubjectMapperDoesNotFallbackOnRepositoryFailure(t *testing.T) {
 	failure := errors.New("database unavailable")
 	mapper := NewSubjectMapper(&fakeUserByEmailRepository{err: failure}, SubjectMapperConfig{Mode: SubjectMapperModeEmailOrFixedUID, FixedUID: 8})
