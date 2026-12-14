@@ -103,6 +103,10 @@ func (s *folderService) List(ctx context.Context, uid int64, params *dto.FolderL
 	if params.Path != strings.Trim(params.Path, "/") && params.Path != "" {
 		return nil, code.ErrorInvalidParams.WithDetails("path cannot be empty")
 	}
+	// FORK-PATCH(DS-006): reject unsafe relative paths (e.g. file: URIs, traversal, drive prefixes).
+	if params.Path != "" && !util.ValidateSafeRelPath(params.Path) {
+		return nil, code.ErrorInvalidPath
+	}
 
 	var fid int64 = 0
 	if params.Path != "" {
@@ -135,6 +139,10 @@ func (s *folderService) UpdateOrCreate(ctx context.Context, uid int64, params *d
 
 	if params.Path != strings.Trim(params.Path, "/") && params.Path != "" {
 		return nil, code.ErrorInvalidParams.WithDetails("path cannot be empty")
+	}
+	// FORK-PATCH(DS-006): reject unsafe relative paths (e.g. file: URIs, traversal, drive prefixes).
+	if params.Path != "" && !util.ValidateSafeRelPath(params.Path) {
+		return nil, code.ErrorInvalidPath
 	}
 
 	if params.PathHash == "" {
@@ -173,6 +181,10 @@ func (s *folderService) Delete(ctx context.Context, uid int64, params *dto.Folde
 
 	if params.Path != strings.Trim(params.Path, "/") && params.Path != "" {
 		return nil, code.ErrorInvalidParams.WithDetails("path cannot be empty")
+	}
+	// FORK-PATCH(DS-006): reject unsafe relative paths (e.g. file: URIs, traversal, drive prefixes).
+	if params.Path != "" && !util.ValidateSafeRelPath(params.Path) {
+		return nil, code.ErrorInvalidPath
 	}
 
 	if params.PathHash == "" {
@@ -337,6 +349,13 @@ func (s *folderService) Rename(ctx context.Context, uid int64, params *dto.Folde
 	if params.OldPath != strings.Trim(params.OldPath, "/") && params.OldPath != "" {
 		return nil, nil, code.ErrorInvalidParams.WithDetails("oldPath cannot be empty")
 	}
+	// FORK-PATCH(DS-006): reject unsafe relative paths on folder rename.
+	if params.Path != "" && !util.ValidateSafeRelPath(params.Path) {
+		return nil, nil, code.ErrorInvalidPath
+	}
+	if params.OldPath != "" && !util.ValidateSafeRelPath(params.OldPath) {
+		return nil, nil, code.ErrorInvalidPath
+	}
 
 	if params.PathHash == "" {
 		params.PathHash = util.EncodeHash32(params.Path)
@@ -420,6 +439,10 @@ func (s *folderService) Get(ctx context.Context, uid int64, params *dto.FolderGe
 
 	if params.Path != strings.Trim(params.Path, "/") && params.Path != "" {
 		return nil, code.ErrorInvalidParams.WithDetails("path cannot be empty")
+	}
+	// FORK-PATCH(DS-006): reject unsafe relative paths (e.g. file: URIs, traversal, drive prefixes).
+	if params.Path != "" && !util.ValidateSafeRelPath(params.Path) {
+		return nil, code.ErrorInvalidPath
 	}
 
 	if params.Path != "" && params.PathHash == "" {

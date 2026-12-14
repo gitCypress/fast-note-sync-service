@@ -1,0 +1,46 @@
+{
+  "id": "DS-006",
+  "title": "Reject external URI schemes in ValidateSafeRelPath and FolderService",
+  "owner": "fork-maintainer",
+  "status": "active",
+  "purpose": "Block Obsidian external-file URIs (such as file:C:/... and file:/...) and general scheme:// paths at the shared ValidateSafeRelPath boundary and in FolderService write/rename operations while keeping NoteService.Delete permissive for legacy dirty-record cleanup.",
+  "invariant": "ValidateSafeRelPath rejects file: URIs (case-insensitive) and scheme:// or scheme:<drive>: prefixes while still allowing normal colon-containing filenames; FolderService.UpdateOrCreate and FolderService.Rename reject non-empty paths failing ValidateSafeRelPath with code.ErrorInvalidPath.",
+  "ownedPaths": [
+    "internal/service/folder_path_validation_test.go"
+  ],
+  "upstreamAnchors": [
+    {
+      "path": "pkg/util/path.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "hasURISchemePrefix in ValidateSafeRelPath",
+      "marker": "FORK-PATCH(DS-006)"
+    },
+    {
+      "path": "pkg/util/path_test.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "TestValidateSafeRelPath URI scheme cases",
+      "marker": "FORK-PATCH(DS-006)"
+    },
+    {
+      "path": "internal/service/folder_service.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "FolderService UpdateOrCreate and Rename ValidateSafeRelPath guards",
+      "marker": "FORK-PATCH(DS-006)"
+    }
+  ],
+  "watchPaths": [
+    "internal/service/note_service.go",
+    "internal/service/file_service.go"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "go test ./pkg/util/... ./internal/service/..."
+    }
+  ],
+  "retireWhen": "Upstream ValidateSafeRelPath rejects file: and URI-scheme paths and FolderService validates paths on create/rename."
+}

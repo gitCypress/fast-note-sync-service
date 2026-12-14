@@ -71,6 +71,32 @@ func hasWindowsVolumePrefix(p string) bool {
 	return len(p) >= 2 && p[1] == ':' && ((p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z'))
 }
 
+// FORK-PATCH(DS-006): reject external URI schemes (e.g. file:C:/..., obsidian://...) while preserving normal colon filenames.
+func hasURISchemePrefix(p string) bool {
+	colonIdx := strings.IndexByte(p, ':')
+	if colonIdx <= 0 {
+		return false
+	}
+	scheme := p[:colonIdx]
+	for i := 0; i < len(scheme); i++ {
+		c := scheme[i]
+		isAlpha := (c >= 'a' && c <= 'z') || (c >= 'A' && c <= 'Z')
+		isDigit := c >= '0' && c <= '9'
+		if i == 0 {
+			if !isAlpha {
+				return false
+			}
+		} else if !isAlpha && !isDigit && c != '+' && c != '.' && c != '-' {
+			return false
+		}
+	}
+	if strings.EqualFold(scheme, "file") {
+		return true
+	}
+	rest := p[colonIdx+1:]
+	return strings.HasPrefix(rest, "/") || hasWindowsVolumePrefix(rest)
+}
+
 // ValidateSafeRelPath checks whether rel is a safe relative POSIX-style path without traversal.
 // It rejects empty paths, null bytes, backslashes, leading slashes, Windows volume prefixes,
 // standalone ".", and any ".." path segment, while allowing legitimate filenames like "foo..bar.md"
@@ -87,7 +113,7 @@ func ValidateSafeRelPath(rel string) bool {
 	if strings.ContainsRune(rel, '\\') {
 		return false
 	}
-	if strings.HasPrefix(rel, "/") || hasWindowsVolumePrefix(rel) {
+	if strings.HasPrefix(rel, "/") || hasWindowsVolumePrefix(rel) || hasURISchemePrefix(rel) {
 		return false
 	}
 	// Reject any ".." segment before cleaning so inputs like "a/../b" or "../x" are rejected explicitly.

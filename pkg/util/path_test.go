@@ -17,6 +17,9 @@ func TestValidateSafeRelPath(t *testing.T) {
 		".obsidian/app.json",
 		"100%完成.md",
 		"a/b/c.png",
+		// FORK-PATCH(DS-006): preserve legitimate filenames containing colons without a URI scheme.
+		"2026: 会议纪要.md",
+		"notes/http: overview.md",
 	}
 	for _, p := range valid {
 		assert.True(t, ValidateSafeRelPath(p), "expected valid path: %q", p)
@@ -35,6 +38,13 @@ func TestValidateSafeRelPath(t *testing.T) {
 		"note\x00.md",
 		"C:\\Windows\\System32\\cmd.exe",
 		"C:note.md",
+		// FORK-PATCH(DS-006): reject external file: URIs and scheme:// prefixes.
+		"file:C:/Users/27301/AppData/Local/Temp/BNZ.6aeb612e56d6712/AGENTS.md",
+		"file:E:/毕设/README.md",
+		"FILE:/tmp/external.md",
+		"file:note.md",
+		"obsidian://open?vault=HermesDoc",
+		"custom:C:/note.md",
 	}
 	for _, p := range invalid {
 		assert.False(t, ValidateSafeRelPath(p), "expected invalid path: %q", p)
