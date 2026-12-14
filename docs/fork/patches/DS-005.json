@@ -1,0 +1,31 @@
+{
+  "id": "DS-005",
+  "title": "Cross-platform Windows drive-prefix validation in path helpers",
+  "owner": "fork-maintainer",
+  "status": "active",
+  "purpose": "Reject Windows drive-letter prefixes such as C:note.md on non-Windows platforms where filepath.VolumeName returns empty, fixing upstream 3.6.3 TestValidateSafeRelPath failure on Linux CI.",
+  "invariant": "ValidateSafeRelPath and ValidateVaultName reject Windows volume prefixes (such as C:note.md) consistently on Linux as well as Windows.",
+  "ownedPaths": [],
+  "upstreamAnchors": [
+    {
+      "path": "pkg/util/path.go",
+      "anchorKind": "comment-marker",
+      "symbolOrKey": "hasWindowsVolumePrefix",
+      "marker": "FORK-PATCH(DS-005)"
+    }
+  ],
+  "watchPaths": [
+    "pkg/util/path_test.go"
+  ],
+  "checks": [
+    {
+      "cwd": ".",
+      "command": "node --test scripts/fork-tripwires.test.mjs"
+    },
+    {
+      "cwd": ".",
+      "command": "go test ./pkg/util/..."
+    }
+  ],
+  "retireWhen": "Upstream updates ValidateSafeRelPath and ValidateVaultName to reject Windows drive prefixes on Linux."
+}

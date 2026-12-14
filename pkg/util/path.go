@@ -63,6 +63,14 @@ func GeneratePathVariations(path string) []string {
 	return variations
 }
 
+// FORK-PATCH(DS-005): reject Windows drive prefixes on all platforms so Linux builds match TestValidateSafeRelPath.
+func hasWindowsVolumePrefix(p string) bool {
+	if filepath.VolumeName(p) != "" {
+		return true
+	}
+	return len(p) >= 2 && p[1] == ':' && ((p[0] >= 'a' && p[0] <= 'z') || (p[0] >= 'A' && p[0] <= 'Z'))
+}
+
 // ValidateSafeRelPath checks whether rel is a safe relative POSIX-style path without traversal.
 // It rejects empty paths, null bytes, backslashes, leading slashes, Windows volume prefixes,
 // standalone ".", and any ".." path segment, while allowing legitimate filenames like "foo..bar.md"
@@ -79,7 +87,7 @@ func ValidateSafeRelPath(rel string) bool {
 	if strings.ContainsRune(rel, '\\') {
 		return false
 	}
-	if strings.HasPrefix(rel, "/") || filepath.VolumeName(rel) != "" {
+	if strings.HasPrefix(rel, "/") || hasWindowsVolumePrefix(rel) {
 		return false
 	}
 	// Reject any ".." segment before cleaning so inputs like "a/../b" or "../x" are rejected explicitly.
@@ -108,7 +116,7 @@ func ValidateVaultName(name string) bool {
 	if strings.ContainsAny(name, `/\`) || strings.Contains(name, "..") {
 		return false
 	}
-	if filepath.VolumeName(name) != "" {
+	if hasWindowsVolumePrefix(name) {
 		return false
 	}
 	return true
