@@ -1,9 +1,9 @@
 # FORK-PATCH(DS-004): self-contained multi-stage Go build and gitCypress OCI metadata.
-FROM --platform=$BUILDPLATFORM golang:1.26-alpine AS builder
+FROM --platform=$BUILDPLATFORM golang:1.27-alpine AS builder
 
 ARG TARGETOS=linux
 ARG TARGETARCH=amd64
-ARG VERSION=3.6.1
+ARG VERSION=3.7.0
 ARG BUILD_DATE=unknown
 ARG GIT_COMMIT=unknown
 
@@ -21,7 +21,7 @@ RUN CGO_ENABLED=0 GOOS=${TARGETOS} GOARCH=${TARGETARCH} go build \
 
 FROM alpine:3.23
 
-ARG VERSION=3.6.1
+ARG VERSION=3.7.0
 ARG BUILD_DATE=unknown
 ARG GIT_COMMIT=unknown
 ARG REPO_URL=https://github.com/gitCypress/fast-note-sync-service
