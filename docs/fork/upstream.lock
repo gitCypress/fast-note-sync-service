@@ -1,7 +1,7 @@
 {
   "upstreamRepo": "haierkeys/fast-note-sync-service",
   "upstreamBranch": "master",
-  "pinnedSha": "482ef7de5902e0bd81975b09aea02bf8d599cf41",
-  "pinnedDate": "2026-12-14",
-  "pinnedSummary": "3.6.3: localfs/backup/git-sync path traversal security fixes and LLM release translation script"
+  "pinnedSha": "0870a27e55adb194336310ccd5ccd40c56f581b7",
+  "pinnedDate": "2026-12-17",
+  "pinnedSummary": "3.7.0+0870a27e: Excalidraw & attachment WebGUI previews, disable-password-login option, MCP pagination & 401 challenge, stale-revive tombstone guards, Go 1.27, and release workflow tweak"
 }

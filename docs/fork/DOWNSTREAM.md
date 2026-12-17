@@ -44,7 +44,8 @@ Git reporting zero merge conflicts does NOT prove an upstream refactor preserved
    - For Go downstream changes, add focused unit/boundary tests (`*_test.go`) covering real middleware, router, verifier, or config validation boundaries so disconnected wiring fails immediately under `go test ./...`.
    - For Node sidecar changes, add `node:test` regressions (`oauth-sidecar/*.test.cjs`) covering security, grant, and protocol boundaries.
 3. **Build verification:**
-   - Verify `go test ./...` and `go build .` (in CI or on a build host) whenever Go code changes, and verify `node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs` whenever sidecar code changes.
+   - Do **NOT** run compile-intensive Go builds or `go test ./...` locally (including inside local Docker containers). GitHub Actions (`.github/workflows/ci.yml` and `.github/workflows/ghcr-images.yml`) has ample free quota and is the designated environment for Go build/test verification.
+   - Locally, only run lightweight Node checks: `node --test scripts/fork-tripwires.test.mjs` and (when sidecar code changes) `node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs`.
 
 ## 5. Mandatory Post-Change Registry (Leave-a-Trace Rule)
 

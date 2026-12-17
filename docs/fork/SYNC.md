@@ -32,12 +32,14 @@ Use **merge-based syncs** on a dedicated sync branch, and **preserve the merge c
    - Run `node --test scripts/fork-tripwires.test.mjs` (enforces bidirectional parity between `docs/fork/patches/DS-*.json` and live `FORK-PATCH` / `FORK-OWNED` markers).
    - Compare changed upstream paths against every `docs/fork/patches/DS-*.json` (`upstreamAnchors` and `watchPaths`).
    - Check `.github/workflows/` for any newly added or changed upstream workflows that lack an actor/repository guard and should be disabled in the fork.
-4. **Run full verification gates (even if zero Git conflicts occurred):**
-   - `node --test scripts/fork-tripwires.test.mjs`
-   - `node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs`
-   - `go test -p 2 -timeout 10m ./...` (in CI or on a designated build host)
-   - `go build .`
-   - Every check listed in active `docs/fork/patches/DS-*.json` records.
+4. **Run verification gates (even if zero Git conflicts occurred):**
+   - Local lightweight checks:
+     - `node --test scripts/fork-tripwires.test.mjs`
+     - `node --test oauth-sidecar/security.test.cjs oauth-sidecar/device.test.cjs`
+   - Compile-intensive Go checks — do **NOT** run these locally (including via local Docker containers); let GitHub Actions (`.github/workflows/ci.yml` and `.github/workflows/ghcr-images.yml`, which have ample free quota) run:
+     - `go test -p 2 -timeout 10m ./...`
+     - `go build .`
+     - Every Go check listed in active `docs/fork/patches/DS-*.json` records.
 5. **Produce Audit Table & advance lock:**
    - In the sync PR/commit summary, include an audit table with one row per `DS-NNN`:
      `| ID | Upstream Anchors/WatchPaths Touched | Checks Run | Result | Disposition (retain / adapt / retire) |`
